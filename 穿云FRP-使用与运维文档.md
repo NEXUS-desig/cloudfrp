@@ -347,12 +347,10 @@ sudo bash cloudfrp-node-install.sh
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/api/user-info` | 当前用户信息（含联系方式、实名、背景） |
-| POST | `/api/realname/submit` | 提交实名 |
 | POST | `/api/update-phone` | 绑定手机号 |
 | POST | `/api/update-wechat` | 绑定微信 |
 | POST | `/api/update-email` | 修改邮箱（需当前密码） |
 | GET | `/api/server-plan` | 服务器计划 + 我的订单 |
-| POST | `/api/server-orders` | 申请兑换服务器 |
 | GET | `/api/nodes` | 节点列表（普通用户隐藏 IP/端口） |
 | POST | `/api/tunnels` | 创建隧道 |
 | POST | `/api/redeem-code` | 兑换码 |
