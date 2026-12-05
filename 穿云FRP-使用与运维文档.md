@@ -418,7 +418,38 @@ sqlite3 webpanel/frp_panel.db \
 
 ---
 
-## 11. 常见问题
+## 11. IPv6 支持
+
+隧道与节点接入均支持 IPv6，启用方式由管理员在「捐赠节点 → 一键安装」生成脚本时选择。
+
+| 模式 | 行为 | 场景 |
+|---|---|---|
+| 自动（默认） | IPv6 优先：有 IPv6 绑 `::`（双栈），失败或没有则回退 `0.0.0.0` | 大多数情况，推荐 |
+| 仅 IPv6 | `bindAddr = "::"`，不回退 | 纯 IPv6 / 双栈机器 |
+| 仅 IPv4 | `bindAddr = "0.0.0.0"` | 不支持 IPv6 的机房 |
+
+安装方式：
+
+- Linux：`sudo bash cloudfrp-node-install.sh`
+- Windows（管理员 PowerShell）：`powershell -ExecutionPolicy Bypass -File cloudfrp-node-install.ps1`
+
+支持范围：
+
+- frps 监听：`::` 同时服务 IPv4 / IPv6
+- 节点地址：支持 IPv6 字面量（`2001:db8::1`）
+- frpc：`serverAddr` 可填 IPv6
+- 隧道本地地址：可填 `::1`、`2001:db8::5`
+- 面板地址：`http://[2001:db8::1]:3592`
+
+注意：
+
+- 云安全组需放行 IPv6 的 7000 端口
+- 动态 IPv6 前缀变化后建议重跑安装脚本或改用域名
+- 限流/封禁对 IPv6 按 `/64` 聚合
+- 面板自身 IPv6 访问：`.env` 设置 `PANEL_HOST=::`
+- 脚本内 `IPV4_ONLY=1` 可强制仅 IPv4
+
+## 12. 常见问题
 
 **Q：更新会不会覆盖 `.env` 和数据库？**
 A：不会。更新包不包含 `.env`、`frp_panel.db`、上传文件、备份。
