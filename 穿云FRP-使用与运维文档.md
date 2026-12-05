@@ -211,6 +211,22 @@ curl -s http://127.0.0.1:3592/api/health
 - 只保存姓名、后四位、SHA-256 哈希
 - 管理员审核通过 / 驳回
 - 可选强制实名后建隧道
+- 可选自动核验（阿里云市场 AppCode 接口，如身份证二要素）：
+
+```bash
+# .env —— 购买接口后在买家控制台获取「请求地址」和 AppCode
+REALNAME_API_URL=https://xxxx.market.alicloudapi.com/xxx
+REALNAME_API_APPCODE=你的AppCode
+REALNAME_API_METHOD=POST              # POST 表单 或 GET 查询串
+REALNAME_API_NAME_FIELD=name          # 接口要求的姓名字段名
+REALNAME_API_ID_FIELD=idcard          # 接口要求的身份证字段名
+REALNAME_API_SUCCESS_FIELD=code       # 返回中表示「一致」的字段，可写 data.result
+REALNAME_API_SUCCESS_VALUES=1,01,true,success,一致
+REALNAME_API_FAIL_VALUES=2,02,false,不一致
+```
+
+  填写后提交即自动核验：一致 → 直接通过；不一致 → 驳回并显示原因；
+  接口超时/报错/返回无法判断 → 保持待审核，不影响人工审核。留空则完全保持人工审核。
 
 ### 5.7 联系方式
 
@@ -265,6 +281,12 @@ sudo bash cloudfrp-node-install.sh
 - 30 秒无心跳判离线
 - 使用 epoch 时间戳，不受数据库时区影响
 - 节点卡显示：今日上传/下载、客户端数、在线隧道、CPU/内存、心跳时间
+- 节点页面每 10 秒静默刷新：按节点就地更新，不闪烁、不打断滚动与操作；
+  页面切到后台时暂停，回到页面立即补刷；悬停中的卡片延后一轮更新
+- 自动放行端口：面板在心跳响应中下发该节点所有隧道的远程端口，节点客户端
+  自动在防火墙放行 / 回收（Linux 支持 ufw、firewalld、iptables，Windows 用 netsh），
+  隧道创建后端口即保持放行，启动时无需再等一轮心跳
+  - 旧版节点客户端不会处理该字段，需要重新执行安装脚本更新
 
 ---
 
@@ -278,6 +300,8 @@ sudo bash cloudfrp-node-install.sh
 | 节点管理 | 审核、改名、编辑描述/端口范围、删除 |
 | 捐赠节点 | 捐赠统计、安装脚本、审核、编辑、删除 |
 | 服务器订单 | 积分兑换服务器审批、联系用户、驳回退分 |
+| 广告位 | 控制台横幅：上传图片、填跳转链接、排序、启停，多张自动轮播 |
+| 流量检测 | 可疑加密流量命中记录、自动处置统计、恢复被停用隧道 |
 | 兑换码管理 | 生成 / 删除兑换码 |
 | 积分调整 | 给用户加/扣积分 |
 | 容灾备份 | 下载备份、上传恢复、本地快照 |
@@ -337,6 +361,27 @@ sudo bash cloudfrp-node-install.sh
 - 上传文件经 Pillow 真实解码，限制像素数，固定文件名
 - 500 统一返回通用错误，不泄露堆栈
 - 备份恢复仅管理员，文件名校验 + 数据库完整性校验
+
+### 8.5 流量检测（被动 DPI）
+
+节点安装脚本会部署 `cloudfrp-dpi.service`（Linux，root）。它只观察隧道远程端口连接的前几个包：
+
+- 解析 TLS ClientHello 的版本、SNI、ALPN 与握手合法性
+- 对非 TLS 载荷计算香农熵（≥ 7.2 视为可疑加密流量）
+- 命中规则：无 SNI、SNI 异常、伪 TLS、非 TLS 高熵
+- **不解密、不保存通信内容**，只把端口/对端/判定/熵值写入 `dpi.jsonl`
+- `node_client` 心跳时增量上报（每次最多 20 条），面板写入 `traffic_flags`
+
+处置按同一隧道 7 天内的累计命中次数升级：
+
+| 次数 | 动作 |
+|---|---|
+| 第 1 次 | 标记并邮件通知管理员，不影响用户 |
+| 第 2 次 | 自动停用隧道（`tunnels.disabled=1`，客户端取配置返回 403） |
+| 第 3 次及以上 | 临时封禁账号 24 小时 + 邮件警告；封禁期内登录与接口返回 403 |
+
+管理员在「流量检测」页可查看命中记录、统计和「恢复隧道」。Windows 节点暂不支持该检测。
+节点抓包需要 root 与 `AF_PACKET`；高流量节点可通过 systemd 限制 CPU，或仅在必要时启用。
 
 ---
 
@@ -433,10 +478,17 @@ sqlite3 webpanel/frp_panel.db \
 - Linux：`sudo bash cloudfrp-node-install.sh`
 - Windows（管理员 PowerShell）：`powershell -ExecutionPolicy Bypass -File cloudfrp-node-install.ps1`
 
+自动创建的两类账号：
+
+- 面板网页账号 `node_xxx_xxxx`：登录面板网站，**不能**用于 SSH
+- 服务器 SSH 账号 `cfrp_xxx`：登录节点服务器。脚本自动检测 SSH 端口并回传，后台显示 `ssh -p 2222 cfrp_xxx@节点IP`；禁用密码登录时会提示改用密钥
+
 开机自启：
 
 - Linux：`cloudfrp-node.service`、`frps.service`、`cloudfrp-bandwidth.service`（systemd）
 - Windows：`CloudFRP-Frps` 服务（`start= auto` + 故障自动重启）；`CloudFRP-Node` 计划任务（开机触发、SYSTEM 账户、失败每分钟重启）
+
+限速由节点系统用户生效；面板侧默认不再限制账号带宽（`NODE_OWNER_SPEED=0`）。
 
 限速实现：
 
