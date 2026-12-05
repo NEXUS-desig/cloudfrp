@@ -433,6 +433,16 @@ sqlite3 webpanel/frp_panel.db \
 - Linux：`sudo bash cloudfrp-node-install.sh`
 - Windows（管理员 PowerShell）：`powershell -ExecutionPolicy Bypass -File cloudfrp-node-install.ps1`
 
+开机自启：
+
+- Linux：`cloudfrp-node.service`、`frps.service`、`cloudfrp-bandwidth.service`（systemd）
+- Windows：`CloudFRP-Frps` 服务（`start= auto` + 故障自动重启）；`CloudFRP-Node` 计划任务（开机触发、SYSTEM 账户、失败每分钟重启）
+
+限速实现：
+
+- Linux：`tc` HTB + iptables 按 UID 标记，限制出站带宽
+- Windows：QoS 策略 `New-NetQosPolicy -UserMatchCondition`，限制出站带宽（需 Windows 10 / Server 2016 以上，网卡需启用「QoS 数据包计划程序」）
+
 支持范围：
 
 - frps 监听：`::` 同时服务 IPv4 / IPv6
@@ -443,6 +453,8 @@ sqlite3 webpanel/frp_panel.db \
 
 注意：
 
+- **安全**：启用 IPv6 前确认内核已修复 [CVE-2026-139281](https://osv.dev/vulnerability/CVE-2026-139281)（IPv6 conntrack 防火墙绕过，CVSS 9.1）。
+  修复版本：5.10.275 / 5.15.226 / 6.1.193 / 6.6.163 / 6.12.119 / 6.18.65 / 7.3.6；未修复时选「仅 IPv4」或禁用 IPv6
 - 云安全组需放行 IPv6 的 7000 端口
 - 动态 IPv6 前缀变化后建议重跑安装脚本或改用域名
 - 限流/封禁对 IPv6 按 `/64` 聚合
