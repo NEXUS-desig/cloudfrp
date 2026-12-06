@@ -478,17 +478,17 @@ sqlite3 webpanel/frp_panel.db \
 - Linux：`sudo bash cloudfrp-node-install.sh`
 - Windows（管理员 PowerShell）：`powershell -ExecutionPolicy Bypass -File cloudfrp-node-install.ps1`
 
-自动创建的两类账号：
+安装脚本不再创建面板账号或 SSH 账号，也不会输出任何密码：
 
-- 面板网页账号 `node_xxx_xxxx`：登录面板网站，**不能**用于 SSH
-- 服务器 SSH 账号 `cfrp_xxx`：登录节点服务器。脚本自动检测 SSH 端口并回传，后台显示 `ssh -p 2222 cfrp_xxx@节点IP`；禁用密码登录时会提示改用密钥
+- 只创建一个 `cfrp_xxx` 系统用户，无密码、shell 为 nologin，仅用于出站限速
+- 安装完成只打印面板地址、节点名称与节点地址
 
 开机自启：
 
 - Linux：`cloudfrp-node.service`、`frps.service`、`cloudfrp-bandwidth.service`（systemd）
 - Windows：`CloudFRP-Frps` 服务（`start= auto` + 故障自动重启）；`CloudFRP-Node` 计划任务（开机触发、SYSTEM 账户、失败每分钟重启）
 
-限速由节点系统用户生效；面板侧默认不再限制账号带宽（`NODE_OWNER_SPEED=0`）。
+限速由节点上无密码的 `cfrp_xxx` 系统用户生效。
 
 限速实现：
 
